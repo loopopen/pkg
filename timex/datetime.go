@@ -17,7 +17,7 @@ func (dt DateTime) DateString() string {
 	return dt.Time.Format(time.DateOnly)
 }
 
-// MarshalJSON: convert DateTime to JSON string in "yyyy-MM-dd hh:mm:ss" format
+// MarshalJSON convert DateTime to JSON string in "yyyy-MM-dd hh:mm:ss" format
 func (dt DateTime) MarshalJSON() ([]byte, error) {
 	if dt.IsZero() {
 		// encode zero value as empty string
@@ -27,7 +27,7 @@ func (dt DateTime) MarshalJSON() ([]byte, error) {
 	return []byte(s), nil
 }
 
-// UnmarshalJSON: parse JSON string in "yyyy-MM-dd hh:mm:ss" format into DateTime
+// UnmarshalJSON parse JSON string in "yyyy-MM-dd hh:mm:ss" format into DateTime
 func (dt *DateTime) UnmarshalJSON(b []byte) error {
 	// remove surrounding quotes
 	s := string(b)
@@ -39,6 +39,24 @@ func (dt *DateTime) UnmarshalJSON(b []byte) error {
 		return nil
 	}
 	t, err := time.ParseInLocation(time.DateTime, s, time.Local)
+	if err != nil {
+		return err
+	}
+	dt.Time = t
+	return nil
+}
+
+// MarshalText serializes DateTime into "yyyy-MM-dd HH:mm:ss" format text
+func (dt DateTime) MarshalText() ([]byte, error) {
+	if dt.IsZero() {
+		return []byte(""), nil
+	}
+	return []byte(dt.Format(time.DateTime)), nil
+}
+
+// UnmarshalText parse text in "yyyy-MM-dd hh:mm:ss" format into DateTime
+func (dt *DateTime) UnmarshalText(text []byte) error {
+	t, err := time.ParseInLocation(time.DateTime, string(text), time.Local)
 	if err != nil {
 		return err
 	}

@@ -13,7 +13,7 @@ func (d Date) String() string {
 	return d.Time.Format(time.DateOnly)
 }
 
-// MarshalJSON: convert Date to JSON string in "yyyy-MM-dd" format
+// MarshalJSON convert Date to JSON string in "yyyy-MM-dd" format
 func (d Date) MarshalJSON() ([]byte, error) {
 	if d.IsZero() {
 		// encode zero value as empty string
@@ -23,7 +23,7 @@ func (d Date) MarshalJSON() ([]byte, error) {
 	return []byte(s), nil
 }
 
-// UnmarshalJSON: parse JSON string in "yyyy-MM-dd" format into Date
+// UnmarshalJSON parse JSON string in "yyyy-MM-dd" format into Date
 func (d *Date) UnmarshalJSON(b []byte) error {
 	// remove surrounding quotes
 	s := string(b)
@@ -35,6 +35,24 @@ func (d *Date) UnmarshalJSON(b []byte) error {
 		return nil
 	}
 	t, err := time.ParseInLocation(time.DateOnly, s, time.Local)
+	if err != nil {
+		return err
+	}
+	d.Time = t
+	return nil
+}
+
+// MarshalText serializes Date into "yyyy-MM-dd" format text
+func (d Date) MarshalText() ([]byte, error) {
+	if d.IsZero() {
+		return []byte(""), nil
+	}
+	return []byte(d.Format(time.DateOnly)), nil
+}
+
+// UnmarshalText parse text in "yyyy-MM-dd" format into Date
+func (d *Date) UnmarshalText(text []byte) error {
+	t, err := time.ParseInLocation(time.DateOnly, string(text), time.Local)
 	if err != nil {
 		return err
 	}
