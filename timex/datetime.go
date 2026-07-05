@@ -1,77 +1,98 @@
 package timex
 
 import (
-	"fmt"
+	"bytes"
+	"strconv"
 	"time"
 )
+
+type Date struct {
+	time.Time
+}
 
 type DateTime struct {
 	time.Time
 }
 
-func (dt DateTime) String() string {
-	return dt.Time.Format(time.DateTime)
-}
+func (d Date) String() string      { return formatString(d.Time, time.DateOnly) }
+func (dt DateTime) String() string { return formatString(dt.Time, time.DateTime) }
 
-func (dt DateTime) DateString() string {
-	return dt.Time.Format(time.DateOnly)
-}
+func NowDate() Date         { return TimeToDate(time.Now()) }
+func NowDateTime() DateTime { return TimeToDateTime(time.Now()) }
 
-// MarshalJSON convert DateTime to JSON string in "yyyy-MM-dd hh:mm:ss" format
-func (dt DateTime) MarshalJSON() ([]byte, error) {
-	if dt.IsZero() {
-		// encode zero value as empty string
-		return []byte(`""`), nil
+func TimeToDate(t time.Time) Date {
+	if t.IsZero() {
+		return Date{Time: time.Time{}}
 	}
-	s := fmt.Sprintf("\"%s\"", dt.Format(time.DateTime))
-	return []byte(s), nil
-}
-
-// UnmarshalJSON parse JSON string in "yyyy-MM-dd hh:mm:ss" format into DateTime
-func (dt *DateTime) UnmarshalJSON(b []byte) error {
-	// remove surrounding quotes
-	s := string(b)
-	if len(s) >= 2 && s[0] == '"' && s[len(s)-1] == '"' {
-		s = s[1 : len(s)-1]
-	}
-	if s == "" {
-		*dt = DateTime{time.Time{}}
-		return nil
-	}
-	t, err := time.ParseInLocation(time.DateTime, s, time.Local)
-	if err != nil {
-		return err
-	}
-	dt.Time = t
-	return nil
-}
-
-// MarshalText serializes DateTime into "yyyy-MM-dd HH:mm:ss" format text
-func (dt DateTime) MarshalText() ([]byte, error) {
-	if dt.IsZero() {
-		return []byte(""), nil
-	}
-	return []byte(dt.Format(time.DateTime)), nil
-}
-
-// UnmarshalText parse text in "yyyy-MM-dd hh:mm:ss" format into DateTime
-func (dt *DateTime) UnmarshalText(text []byte) error {
-	t, err := time.ParseInLocation(time.DateTime, string(text), time.Local)
-	if err != nil {
-		return err
-	}
-	dt.Time = t
-	return nil
-}
-
-func NowDateTime() DateTime {
-	return DateTime{
-		Time: time.Now().Truncate(time.Second),
-	}
+	y, m, d := t.In(time.Local).Date()
+	return Date{Time: time.Date(y, m, d, 0, 0, 0, 0, time.Local)}
 }
 
 func TimeToDateTime(t time.Time) DateTime {
-	return DateTime{
-		Time: t.Truncate(time.Second),
+	if t.IsZero() {
+		return DateTime{Time: time.Time{}}
 	}
+	return DateTime{Time: t.Truncate(time.Second).In(time.Local)}
+}
+
+func (d Date) MarshalJSON() ([]byte, error)  { return marshalJSON(d.Time, time.DateOnly) }
+func (d Date) MarshalText() ([]byte, error)  { return marshalText(d.Time, time.DateOnly) }
+func (d *Date) UnmarshalJSON(b []byte) error { return unmarshalJSON(&d.Time, b, time.DateOnly) }
+func (d *Date) UnmarshalText(b []byte) error { return unmarshalText(&d.Time, b, time.DateOnly) }
+
+func (dt DateTime) MarshalJSON() ([]byte, error)  { return marshalJSON(dt.Time, time.DateTime) }
+func (dt DateTime) MarshalText() ([]byte, error)  { return marshalText(dt.Time, time.DateTime) }
+func (dt *DateTime) UnmarshalJSON(b []byte) error { return unmarshalJSON(&dt.Time, b, time.DateTime) }
+func (dt *DateTime) UnmarshalText(b []byte) error { return unmarshalText(&dt.Time, b, time.DateTime) }
+
+func formatString(t time.Time, layout string) string {
+	return t.In(time.Local).Format(layout)
+}
+
+func marshalJSON(t time.Time, layout string) ([]byte, error) {
+	if t.IsZero() {
+		return []byte(`""`), nil
+	}
+	return []byte(`"` + formatString(t, layout) + `"`), nil
+}
+
+func unmarshalJSON(t *time.Time, b []byte, layout string) error {
+	if bytes.Equal(b, []byte("null")) {
+		*t = time.Time{}
+		return nil
+	}
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	if s == "" {
+		*t = time.Time{}
+		return nil
+	}
+	parsed, err := time.ParseInLocation(layout, s, time.Local)
+	if err != nil {
+		return err
+	}
+	*t = parsed
+	return nil
+}
+
+func marshalText(t time.Time, layout string) ([]byte, error) {
+	if t.IsZero() {
+		return []byte(""), nil
+	}
+	return []byte(formatString(t, layout)), nil
+}
+
+func unmarshalText(t *time.Time, text []byte, layout string) error {
+	if len(text) == 0 {
+		*t = time.Time{}
+		return nil
+	}
+	parsed, err := time.ParseInLocation(layout, string(text), time.Local)
+	if err != nil {
+		return err
+	}
+	*t = parsed
+	return nil
 }
